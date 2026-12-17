@@ -8,8 +8,17 @@
  * @param {Array} [props.siteArray] - Array of site IDs to be pre-selected.
  * @param {number} [props.siteID] - Single site ID to be pre-selected.
  * @param {Function} [props.onChange] - Callback function to handle changes.
+ * @param {string} [props.placeholder] - Multi-select search placeholder (default "Search sites").
+ * @param {boolean} [props.hideLabelFromVision] - Multi-select: hide the heading visually, as in a panel whose title names it.
  */
-import { BaseControl, SearchControl, CheckboxControl, ComboboxControl, Spinner } from "@wordpress/components";
+import {
+	BaseControl,
+	SearchControl,
+	CheckboxControl,
+	ComboboxControl,
+	Spinner,
+	__experimentalVStack as VStack,
+} from "@wordpress/components";
 import { useEffect, useState } from "@wordpress/element";
 
 export function AssociatedSiteControls( props ) {
@@ -105,44 +114,66 @@ export function AssociatedSiteControls( props ) {
 		setIsLoading( false );
 	}, [ searchInput ] );
 
+	// Multi-select draws as core's Categories panel does (HierarchicalTermSelector):
+	// a stack with core's 16 px gap, the search field labelled for screen readers
+	// with a placeholder, and the choices in core's hierarchical-terms list, so
+	// they take core's own spacing and scroll box (T-625). hideLabelFromVision
+	// hides the heading where a panel title already names the control.
+	if ( isMultiSelect ) {
+		const label       = props.label || 'Associated Sites';
+		const placeholder = props.placeholder || 'Search sites';
+		return (
+			<BaseControl
+				label={ label }
+				hideLabelFromVision={ !! props.hideLabelFromVision }
+				className={ className }
+				__nextHasNoMarginBottom
+			>
+				<VStack spacing={ 4 }>
+					<SearchControl
+						className='hpu-associated-site-control--search-input'
+						label={ placeholder }
+						placeholder={ placeholder }
+						value={ searchInput }
+						onChange={ handleSearchInputChange }
+						__nextHasNoMarginBottom
+					/>
+					<div
+						className='editor-post-taxonomies__hierarchical-terms-list'
+						role='group'
+						aria-label={ label }
+					>
+						{ queriedSites && queriedSites.map( ( blog ) => (
+							<div key={ blog.id } className='editor-post-taxonomies__hierarchical-terms-choice'>
+								<CheckboxControl
+									label={ `${ blog.name } - ${ blog.path }` }
+									onChange={ ( value ) => { handleChange( value, blog.id ) } }
+									checked={ siteArray.includes( blog.id ) }
+									__nextHasNoMarginBottom
+								/>
+							</div>
+						) ) }
+						{ isLoading && ( <Spinner/> ) }
+					</div>
+				</VStack>
+			</BaseControl>
+		);
+	}
+
 	return (
 		<BaseControl
-			label={ props.label || ( isMultiSelect ? 'Associated Sites' : 'Associated Site' ) }
+			label={ props.label || 'Associated Site' }
 			className={ className }
 			__nextHasNoMarginBottom
 		>
-			{ isMultiSelect ? (
-				// Multi-select
-				<>
-				<SearchControl
-					className='hpu-associated-site-control--search-input'
-					hideLabelFromVision={ true }
-					value={ searchInput }
-					onChange={ handleSearchInputChange }
-					__nextHasNoMarginBottom
-				/>
-				{ queriedSites && queriedSites.map( ( blog ) => (
-					<CheckboxControl
-						key={ blog.id }
-						label={ `${ blog.name } - ${ blog.path }` }
-						onChange={ ( value ) => { handleChange( value, blog.id ) } }
-						checked={ siteArray.includes( blog.id ) }
-						__nextHasNoMarginBottom
-					/>
-				) ) }
-				{ isLoading && ( <Spinner/> ) }
-			</>
-			) : (
-				// Single-select
-				<ComboboxControl
-					className='hpu-associated-site-control--combobox'
-					value={ siteArray[0] }
-					onChange={ ( value ) => { handleChange( value, value ) } }
-					onFilterValueChange={ handleSearchInputChange }
-					options={ queriedSites.map( ( blog ) => ( { value: blog.id, label: `${ blog.name } - ${ blog.path }` } ) ) }
-					__nextHasNoMarginBottom
-				/>
-			) }
+			<ComboboxControl
+				className='hpu-associated-site-control--combobox'
+				value={ siteArray[0] }
+				onChange={ ( value ) => { handleChange( value, value ) } }
+				onFilterValueChange={ handleSearchInputChange }
+				options={ queriedSites.map( ( blog ) => ( { value: blog.id, label: `${ blog.name } - ${ blog.path }` } ) ) }
+				__nextHasNoMarginBottom
+			/>
 		</BaseControl>
 	)
 }
